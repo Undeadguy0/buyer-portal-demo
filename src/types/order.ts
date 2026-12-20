@@ -30,6 +30,9 @@ export interface OrderInvoice {
   isPreliminary: boolean
   note: string
   generator: 'original' | 'typst'
+  /** Optional direct URLs when backed by the live Go API */
+  downloadUrl?: string
+  previewUrl?: string
 }
 
 export interface OrderItem {

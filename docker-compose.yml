@@ -1,0 +1,21 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DB_PATH: "/data/portal.db"
+      INTERNAL_API_KEY: "${INTERNAL_API_KEY:-dev-internal-key}"
+      TYPST_ROOT: "/app/templates"
+      TYPST_TEMPLATE: "invoice.typ"
+      SEED_PATH: "/app/data/order.json"
+      STATIC_DIR: "/app/static"
+    volumes:
+      - buyer_portal_data:/data
+    restart: unless-stopped
+
+volumes:
+  buyer_portal_data:

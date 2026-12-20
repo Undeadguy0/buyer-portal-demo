@@ -8,8 +8,16 @@ const props = defineProps<{
   order: OrderViewModel
 }>()
 
-const invoiceUrl = computed(() =>
-  props.order.invoice ? resolveAssetUrl(props.order.invoice.relativePath) : null,
+const invoiceDownloadUrl = computed(() =>
+  props.order.invoice
+    ? (props.order.invoice.downloadUrl ?? resolveAssetUrl(props.order.invoice.relativePath))
+    : null,
+)
+
+const invoicePreviewUrl = computed(() =>
+  props.order.invoice
+    ? (props.order.invoice.previewUrl ?? resolveAssetUrl(props.order.invoice.relativePath))
+    : null,
 )
 
 const formattedTotal = computed(() => formatRubles(props.order.totalKopecks))
@@ -140,9 +148,9 @@ function pluralizePositions(count: number): string {
 
     <!-- Invoice action in summary card -->
     <div class="mt-5 border-t border-slate-100 pt-4">
-      <template v-if="order.invoice && invoiceUrl">
+      <template v-if="order.invoice && invoiceDownloadUrl && invoicePreviewUrl">
         <a
-          :href="invoiceUrl"
+          :href="invoiceDownloadUrl"
           :download="order.invoice.filename"
           class="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
         >
@@ -152,7 +160,7 @@ function pluralizePositions(count: number): string {
         <div class="mt-2 flex items-center justify-between text-[11px] text-slate-500">
           <span>{{ order.invoice.isPreliminary ? 'Предварительный PDF' : 'Итоговый PDF' }}</span>
           <a
-            :href="invoiceUrl"
+            :href="invoicePreviewUrl"
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline"

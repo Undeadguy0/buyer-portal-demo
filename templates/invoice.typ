@@ -1,7 +1,11 @@
 // Учебный шаблон счёта для прототипа «Кабинет покупателя»
 // Компиляция: typst compile --root . --input data=templates/data/invoice-full.json templates/invoice.typ public/materials/invoice-demo-full.pdf
 
-#let data = json(sys.inputs.at("data"))
+#let data = if "payload" in sys.inputs {
+  json(bytes(sys.inputs.at("payload")))
+} else {
+  json(sys.inputs.at("data"))
+}
 
 #set page(
   paper: "a4",
@@ -156,7 +160,7 @@
 // Итоговый блок
 #align(right)[
   #block(
-    width: 240pt,
+    width: 260pt,
     fill: rgb("#F8FAFC"),
     stroke: 0.75pt + rgb("#CBD5E1"),
     radius: 4pt,
@@ -164,7 +168,9 @@
   )[
     #grid(
       columns: (1fr, auto),
+      column-gutter: 10pt,
       row-gutter: 5pt,
+      align: (left, right),
       [#text(size: 8.5pt, fill: rgb("#475569"))[Позиций в счёте:]],
       [#text(size: 8.5pt, weight: "semibold")[#data.items.len() из #data.totalCount]],
       [#text(size: 10pt, weight: "bold")[Итого к оплате: ]],

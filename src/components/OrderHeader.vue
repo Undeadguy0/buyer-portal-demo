@@ -18,8 +18,16 @@ const props = defineProps<{
 
 const copied = ref(false)
 
-const invoiceUrl = computed(() =>
-  props.order.invoice ? resolveAssetUrl(props.order.invoice.relativePath) : null,
+const invoiceDownloadUrl = computed(() =>
+  props.order.invoice
+    ? (props.order.invoice.downloadUrl ?? resolveAssetUrl(props.order.invoice.relativePath))
+    : null,
+)
+
+const invoicePreviewUrl = computed(() =>
+  props.order.invoice
+    ? (props.order.invoice.previewUrl ?? resolveAssetUrl(props.order.invoice.relativePath))
+    : null,
 )
 
 const progressPercent = computed(() =>
@@ -130,10 +138,10 @@ async function copyOrderNumber() {
 
       <!-- Primary Invoice CTA -->
       <div class="flex shrink-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center lg:flex-col lg:items-end">
-        <template v-if="order.invoice && invoiceUrl">
+        <template v-if="order.invoice && invoiceDownloadUrl && invoicePreviewUrl">
           <div class="flex flex-wrap items-center gap-2">
             <a
-              :href="invoiceUrl"
+              :href="invoiceDownloadUrl"
               :download="order.invoice.filename"
               class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:flex-none"
             >
@@ -148,7 +156,7 @@ async function copyOrderNumber() {
             </a>
 
             <a
-              :href="invoiceUrl"
+              :href="invoicePreviewUrl"
               target="_blank"
               rel="noopener noreferrer"
               class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"

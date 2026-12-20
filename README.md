@@ -109,6 +109,85 @@ npm run deploy
 Все ссылки на статические PDF резолвятся через `import.meta.env.BASE_URL`, поэтому скачивание счёта одинаково работает и локально (`npm run dev`), и на `https://undeadguy0.github.io/buyer-portal-demo/`.
 ---
 
+## Реализованный бэкенд (Go + SQLite + Typst + Docker)
+
+В дополнение к статическому фронтенд-демо на GitHub Pages в репозитории реализован воспроизводимый fullstack-сервер на **Go (1.23+, stdlib `net/http`) + SQLite (`modernc.org/sqlite`, без CGO) + живой Typst**.
+
+- **На GitHub Pages** фронтенд собирается без `VITE_ENABLE_API`, работает полностью статически и не делает лишних запросов к `/api/*` (ноль ошибок в консоли).
+- **В Docker (`docker compose up --build`)** фронтенд собирается с `VITE_BASE=/` и `VITE_ENABLE_API=true`, подключается к Go API, показывает переключатель источника данных (`Go API` / `Демо-сценарии`) и скачивает актуальные PDF-счета, скомпилированные сервером через Typst на лету.
+
+### Запуск через Docker Compose
+
+```bash
+docker compose up --build
+# Приложение и API доступны на http://localhost:8080
+```
+
+При первом старте сервер автоматически создаёт схему SQLite (`/data/portal.db` в Docker volume `buyer_portal_data`) и засеивает учебную заявку `№ 853933` (9 подобранных позиций на `131 786 ₽` + 1 позиция в подборе) с демо-токеном `demo-853933-token`.
+
+### Локальный запуск Go-бэкенда без Docker
+
+```bash
+cd backend
+go test -v ./...
+PORT=8080 DB_PATH=./portal.db INTERNAL_API_KEY=dev-internal-key \
+  TYPST_ROOT=../templates SEED_PATH=../src/data/order.json \
+  go run ./cmd/server
+```
+
+### REST API и примеры `curl`
+
+| Метод и путь | Доступ | Назначение |
+| --- | --- | --- |
+| `GET /healthz` | Публичный | Проверка живости сервера и доступности бинарника `typst` |
+| `GET /api/orders/{token}` | Токен заявки | Чтение заявки; `processedCount`, `totalCount` и `totalKopecks` пересчитываются сервером в `int64` |
+| `GET /api/orders/{token}/invoice.pdf` | Токен заявки | Живая генерация PDF через Typst с кэшем по `(order_id, version)` и `ETag` / `304` (`?download=1` для `attachment`; `409` при 0 подобранных позиций) |
+| `PATCH /api/internal/orders/{number}/items/{itemId}` | `X-API-Key` | Подбор/обновление позиции менеджером, пересчёт суммы, статуса и инкремент `version` |
+| `PATCH /api/internal/orders/{number}/payment` | `X-API-Key` | Смена статуса оплаты (`unpaid` / `paid`) и инкремент `version` |
+| `POST /api/internal/orders/{number}/reset` | `X-API-Key` | Сброс демо-заявки `853933` в исходное состояние `9/10` |
+
+```bash
+# 1. Проверка healthcheck
+curl -s http://localhost:8080/healthz
+
+# 2. Получить заявку по персональному токену
+curl -s http://localhost:8080/api/orders/demo-853933-token
+
+# 3. Скачать живой PDF-счёт, сгенерированный Typst
+curl -sI http://localhost:8080/api/orders/demo-853933-token/invoice.pdf
+curl -s -o invoice.pdf "http://localhost:8080/api/orders/demo-853933-token/invoice.pdf?download=1"
+
+# 4. Подобрать позицию №10 от имени менеджера (сумма станет 137 726 ₽, version увеличится)
+curl -s -X PATCH http://localhost:8080/api/internal/orders/853933/items/10 \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: dev-internal-key" \
+  -d '{
+    "supplierName": "Тройник ПВХ для наружной канализации DN160/110, 45°",
+    "supplierSku": "DEMO-010",
+    "unitPriceKopecks": 148500,
+    "shippingEta": "5-7 рабочих дней после оплаты",
+    "status": "matched"
+  }'
+
+# 5. Отметить заявку оплаченной
+curl -s -X PATCH http://localhost:8080/api/internal/orders/853933/payment \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: dev-internal-key" \
+  -d '{"paymentStatus": "paid"}'
+
+# 6. Сбросить учебную заявку обратно в 9/10
+curl -s -X POST http://localhost:8080/api/internal/orders/853933/reset \
+  -H "X-API-Key: dev-internal-key"
+```
+
+### Как устроена генерация и кэширование PDF через Typst
+
+- Go запускает `typst compile --root <TYPST_ROOT> --input payload=<JSON> <template> -` с таймаутом 5 секунд и читает PDF напрямую из `stdout` без временных файлов.
+- Флаг `--root` изолирует доступ Typst исключительно директорией шаблона (`/app/templates`).
+- Результат кэшируется в памяти по ключу `(order_id, version)` и отдаётся с заголовком `ETag: "inv-853933-v{version}"`. Повторные запросы с `If-None-Match` мгновенно получают `304 Not Modified`, а любое изменение заявки инкрементирует `version` и автоматически инвалидирует кэш.
+
+---
+
 ## Предлагаемая архитектура бэкенда (production-эскиз)
 
 Настоящий бэкенд по условиям задания не обязателен, но для перевода прототипа в рабочий сервис логично использовать следующую архитектуру:
