@@ -25,6 +25,7 @@
   fill: rgb("#0F172A"),
 )
 
+
 #let format-kopecks(k) = {
   let rubles = calc.quo(k, 100)
   let kop = calc.rem(k, 100)
@@ -166,7 +167,7 @@
       row-gutter: 5pt,
       [#text(size: 8.5pt, fill: rgb("#475569"))[Позиций в счёте:]],
       [#text(size: 8.5pt, weight: "semibold")[#data.items.len() из #data.totalCount]],
-      [#text(size: 10pt, weight: "bold")[Итого к оплате:]],
+      [#text(size: 10pt, weight: "bold")[Итого к оплате: ]],
       [#text(size: 11pt, weight: "bold", fill: rgb("#0F172A"))[#format-kopecks(data.totalKopecks) ₽]],
     )
   ]
